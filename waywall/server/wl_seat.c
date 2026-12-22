@@ -1063,6 +1063,15 @@ on_global_bind(struct wl_client *client, void *data, uint32_t version, uint32_t 
 }
 
 static void
+detach_listeners(struct wl_signal *signal) {
+    struct wl_listener *listener, *tmp;
+    wl_list_for_each_safe(listener, tmp, &signal->listener_list, link) {
+        wl_list_remove(&listener->link);
+        wl_list_init(&listener->link);
+    }
+}
+
+static void
 on_display_destroy(struct wl_listener *listener, void *data) {
     struct server_seat *seat = wl_container_of(listener, seat, on_display_destroy);
 
@@ -1080,6 +1089,12 @@ on_display_destroy(struct wl_listener *listener, void *data) {
     wl_list_remove(&seat->on_pointer.link);
 
     wl_list_remove(&seat->on_display_destroy.link);
+
+    // The pointer constraints and cursor are destroyed after the seat, and remove their listeners
+    // from these signals when they are.
+    detach_listeners(&seat->events.keyboard_enter);
+    detach_listeners(&seat->events.keyboard_leave);
+    detach_listeners(&seat->events.pointer_enter);
 
     free(seat);
 }
